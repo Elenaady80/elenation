@@ -59,7 +59,7 @@
     }
     .correct { background-color: #d63384; color: #fff; border-color: #d63384; }
     .present { background-color: #f48fb1; color: #fff; border-color: #f48fb1; }
-    .absent  { background-color: #d1b3c4; color: #fff; border-color: #d1b3c4; }
+    .absent  { background-color: #9e7b8f; color: #fff; border-color: #9e7b8f; }
     #keyboard {
       display: flex;
       flex-direction: column;
@@ -80,6 +80,9 @@
       cursor: pointer;
     }
     .key:hover { background-color: #f48fb1; color: #fff; }
+    .key.correct { background-color: #d63384; color: #fff; }
+    .key.present { background-color: #f48fb1; color: #fff; }
+    .key.absent  { background-color: #9e7b8f; color: #fff; }
     #reset-btn {
       margin-top: 15px;
       padding: 10px 20px;
@@ -105,6 +108,7 @@
 
   <script>
     const words = ["SPIKE", "SERVE", "PAINT", "CLAYS", "BLUSH", "CREAM", "HEART", "BAKER", "PEARL", "ROSES"];
+    const keyElements = {};
     let targetWord = "";
     let currentRow = 0;
     let currentCol = 0;
@@ -150,6 +154,7 @@
           btn.className = "key";
           btn.textContent = key;
           btn.onclick = () => handleKey(key);
+          keyElements[key] = btn;
           rowDiv.appendChild(btn);
         });
         kb.appendChild(rowDiv);
@@ -178,17 +183,37 @@
       }
     }
 
+    function updateKeyState(letter, state) {
+      const btn = keyElements[letter];
+      if (!btn) return;
+      if (btn.classList.contains("correct")) return;
+      if (state === "present" && btn.classList.contains("present")) return;
+      btn.classList.remove("correct", "present", "absent");
+      btn.classList.add(state);
+    }
+
     function checkGuess() {
       const guess = guesses[currentRow].join("");
-      for (let c = 0; c < 5; c++) {
-        const tile = document.getElementById(`tile-${currentRow}-${c}`);
-        if (guess[c] === targetWord[c]) {
-          tile.classList.add("correct");
-        } else if (targetWord.includes(guess[c])) {
-          tile.classList.add("present");
+      const statuses = Array(5).fill("absent");
+      const remainingCounts = {};
+
+      for (let i = 0; i < 5; i++) {
+        if (guess[i] === targetWord[i]) {
+          statuses[i] = "correct";
         } else {
-          tile.classList.add("absent");
+          const ch = targetWord[i];
+          remainingCounts[ch] = (remainingCounts[ch] || 0) + 1;
         }
+      }
+
+      for (let i = 0; i < 5; i++) {
+        if (statuses[i] === "absent" && remainingCounts[guess[i]] > 0) {
+          statuses[i] = "present";
+          remainingCounts[guess[i]]--;
+        }
+        const tile = document.getElementById(`tile-${currentRow}-${i}`);
+        tile.classList.add(statuses[i]);
+        updateKeyState(guess[i], statuses[i]);
       }
 
       if (guess === targetWord) {
